@@ -1,0 +1,295 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  password  String
+  role      UserRole @default(USER)
+  phone     String?
+  company   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  domains      Domain[]
+  hostingPlans HostingPlan[]
+  tickets      SupportTicket[]
+  orders       Order[]
+
+  @@map("users")
+}
+
+model Domain {
+  id           String     @id @default(cuid())
+  domain       String     @unique
+  tld          String
+  status       DomainStatus @default(ACTIVE)
+  expiryDate   DateTime
+  autoRenew    Boolean    @default(false)
+  privacy      Boolean    @default(false)
+  nameservers  String[]
+  dnsRecords   Json?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  // Foreign Keys
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Relations
+  orders Order[]
+
+  @@map("domains")
+}
+
+model HostingPlan {
+  id           String           @id @default(cuid())
+  name         String
+  type         HostingType
+  storage      Int              // in MB
+  bandwidth    Int              // in GB
+  domains      Int
+  email        Int
+  databases    Int
+  ssl          Boolean          @default(true)
+  backup       Boolean          @default(true)
+  support      String
+  status       HostingStatus    @default(ACTIVE)
+  expiresAt    DateTime
+  autoRenew    Boolean          @default(false)
+  features     Json[]
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  // Foreign Keys
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Relations
+  orders Order[]
+
+  @@map("hosting_plans")
+}
+
+model Package {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String
+  type        HostingType
+  price       Json     // { monthly: number, yearly: number }
+  currency    String   @default("IDR")
+  features    Json[]
+  storage     Int      // in MB
+  bandwidth   Int      // in GB
+  domains     Int
+  email       Int
+  databases   Int
+  ssl         Boolean  @default(true)
+  backup      Boolean  @default(true)
+  support     String
+  popular     Boolean  @default(false)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("packages")
+}
+
+model Order {
+  id            String      @id @default(cuid())
+  invoiceNumber String     @unique
+  items         Json[]      // Array of order items
+  subtotal      Float
+  tax           Float
+  total         Float
+  currency      String      @default("IDR")
+  status        OrderStatus @default(PENDING)
+  paymentMethod String?
+  paymentUrl    String?
+  paidAt        DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  // Foreign Keys
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@map("orders")
+}
+
+model SupportTicket {
+  id          String            @id @default(cuid())
+  subject     String
+  message     String
+  status      TicketStatus      @default(OPEN)
+  priority    TicketPriority    @default(MEDIUM)
+  category    String
+  attachments String[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  // Foreign Keys
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  // Relations
+  replies TicketReply[]
+
+  @@map("support_tickets")
+}
+
+model TicketReply {
+  id        String   @id @default(cuid())
+  message   String
+  attachments String[]
+  isAdmin   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Foreign Keys
+  ticketId String
+  ticket   SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@map("ticket_replies")
+}
+
+model BlogPost {
+  id            String   @id @default(cuid())
+  title         String
+  slug          String   @unique
+  excerpt       String
+  content       String
+  featuredImage String?
+  status        PostStatus @default(DRAFT)
+  category      String
+  tags          String[]
+  readingTime   Int      // in minutes
+  metaTitle     String?
+  metaDescription String?
+  keywords      String[]
+  publishedAt   DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("blog_posts")
+}
+
+model Testimonial {
+  id        String   @id @default(cuid())
+  name      String
+  avatar    String?
+  rating    Int
+  company   String?
+  position  String?
+  content   String
+  status    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("testimonials")
+}
+
+model FAQ {
+  id        String   @id @default(cuid())
+  question  String
+  answer    String
+  category  String
+  order     Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("faqs")
+}
+
+model Newsletter {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("newsletters")
+}
+
+model Contact {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  subject   String
+  message   String
+  status    String   @default("NEW")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("contacts")
+}
+
+// Enums
+enum UserRole {
+  USER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum DomainStatus {
+  ACTIVE
+  EXPIRED
+  SUSPENDED
+  PENDING
+}
+
+enum HostingType {
+  SHARED
+  CLOUD
+  VPS
+  DEDICATED
+}
+
+enum HostingStatus {
+  ACTIVE
+  EXPIRED
+  SUSPENDED
+  PENDING
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  PROCESSING
+  COMPLETED
+  CANCELLED
+  REFUNDED
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_CUSTOMER
+  RESOLVED
+  CLOSED
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum PostStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
